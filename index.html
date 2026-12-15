@@ -69,7 +69,7 @@
 </style>
 </head>
 <body>
-<audio id="screamAudio" src="scream5.mp3" preload="auto" autoplay muted></audio>
+<audio id="screamAudio" src="scream5.mp3" preload="auto"></audio>
 <canvas id="c"></canvas>
 <img id="scare" alt="" src="scare.jpg">
 <div id="gate">
@@ -314,7 +314,7 @@
       .then(function (b) { return audioCtx.decodeAudioData(b); })
       .then(function (buf) { screamBuffer = buf; }).catch(function () {});
   } catch (e) {}
-  function scream() {
+  function scream(delaySec) {
     if (audioCtx && screamBuffer) {
       try {
         if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -322,7 +322,7 @@
         src.buffer = screamBuffer;
         var gain = audioCtx.createGain(); gain.gain.value = 1;
         src.connect(gain); gain.connect(audioCtx.destination);
-        src.start();
+        src.start(audioCtx.currentTime + (delaySec || 0));
         return true;
       } catch (e) {}
     }
@@ -342,10 +342,10 @@
     });
   });
 
-  function doScare(thenHeart) {
+  function doScare(thenHeart, audioAlreadyScheduled) {
     scareImg.classList.add('on');
     if (navigator.vibrate) { try { navigator.vibrate([260, 60, 260]); } catch (e) {} }
-    pendingScream = !scream();
+    if (!audioAlreadyScheduled) pendingScream = !scream(0);
     setTimeout(function () {
       scareImg.classList.remove('on');
       scareDone = true;
@@ -365,9 +365,18 @@
     if (!gateOpened) {
       gateOpened = true;
       gate.classList.add('off');
-      // Unlock audio inside her tap, then scare a beat later.
-      try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {}
-      setTimeout(function () { doScare(true); }, 650);
+      // Schedule the scream INSIDE her tap gesture (guaranteed sound),
+      // face appears at the same moment half a second later.
+      var scheduled = false;
+      try {
+        if (audioCtx && screamBuffer) { scheduled = scream(0.5); }
+      } catch (e) {}
+      if (scheduled) {
+        setTimeout(function () { doScare(true, true); }, 500);
+      } else {
+        // Buffer not ready: play + face immediately, still inside the tap.
+        doScare(true, false);
+      }
       return;
     }
     if (pendingScream) { pendingScream = false; doScare(true); return; }
