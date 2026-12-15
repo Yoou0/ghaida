@@ -6,7 +6,7 @@
 <title>غيدا</title>
 <meta name="theme-color" content="#000000">
 <link rel="preload" as="image" href="scare.jpg">
-<link rel="preload" as="audio" href="scream.mp3">
+<link rel="preload" as="audio" href="scream5.mp3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&display=swap" rel="stylesheet">
@@ -34,7 +34,7 @@
     object-fit: cover; object-position: center 30%;
     display: none; z-index: 10; background: #000;
   }
-  #scare.on { display: block; animation: scareShake 0.09s linear infinite, scareZoom 1.75s ease-out forwards; }
+  #scare.on { display: block; animation: scareShake 0.07s linear infinite, scareZoom 1.9s ease-out forwards, scareStrobe 0.16s steps(2) infinite; }
   @keyframes scareShake {
     0% { transform: translate(0,0) rotate(0deg); }
     25% { transform: translate(-14px,9px) rotate(-1.2deg); }
@@ -42,13 +42,19 @@
     75% { transform: translate(-9px,-13px) rotate(0.8deg); }
     100% { transform: translate(13px,10px) rotate(-0.9deg); }
   }
+  @keyframes scareStrobe {
+    0% { filter: invert(0) contrast(1.25) brightness(1.1); }
+    50% { filter: invert(0.85) contrast(1.4) brightness(1.25); }
+    100% { filter: invert(0) contrast(1.25) brightness(1.1); }
+  }
   @keyframes scareZoom {
     from { scale: 1.02; filter: brightness(1.25) contrast(1.15); }
-    to { scale: 1.22; filter: brightness(1) contrast(1.1); }
+    to { scale: 1.38; filter: brightness(1.05) contrast(1.25); }
   }
 </style>
 </head>
 <body>
+<audio id="screamAudio" src="scream5.mp3" preload="auto" autoplay muted></audio>
 <canvas id="c"></canvas>
 <img id="scare" alt="" src="scare.jpg">
 
@@ -272,18 +278,25 @@
   var scareDone = false;
   var pendingScream = false;
   
-  var screamAudio = new Audio('scream.mp3');
-  screamAudio.preload = 'auto';
+  var screamAudio = document.getElementById('screamAudio');
   screamAudio.volume = 1;
 
   function scream() {
     try {
+      screamAudio.muted = false;
+      screamAudio.volume = 1;
       screamAudio.currentTime = 0;
       var p = screamAudio.play();
       if (p && p.catch) p.catch(function () { pendingScream = true; });
       return true;
     } catch (e) { return false; }
   }
+  // Retry the moment the browser gives any opening (focus/return to tab).
+  ['pageshow', 'focus', 'visibilitychange'].forEach(function (ev) {
+    document.addEventListener(ev, function () {
+      if (pendingScream && !document.hidden) { pendingScream = false; doScare(true); }
+    });
+  });
 
   function doScare(thenHeart) {
     scareImg.classList.add('on');
@@ -293,7 +306,7 @@
       scareImg.classList.remove('on');
       scareDone = true;
       if (thenHeart) start();
-    }, 1750);
+    }, 1900);
   }
 
   var resizeTimer = null;
