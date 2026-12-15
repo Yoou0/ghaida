@@ -6,6 +6,7 @@
 <title>غيدا</title>
 <meta name="theme-color" content="#000000">
 <link rel="preload" as="image" href="scare.jpg">
+<link rel="preload" as="audio" href="scream.mp3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&display=swap" rel="stylesheet">
@@ -33,7 +34,7 @@
     object-fit: cover; object-position: center 30%;
     display: none; z-index: 10; background: #000;
   }
-  #scare.on { display: block; animation: scareShake 0.09s linear infinite, scareZoom 1.15s ease-out forwards; }
+  #scare.on { display: block; animation: scareShake 0.09s linear infinite, scareZoom 1.75s ease-out forwards; }
   @keyframes scareShake {
     0% { transform: translate(0,0) rotate(0deg); }
     25% { transform: translate(-14px,9px) rotate(-1.2deg); }
@@ -270,63 +271,16 @@
   var scareImg = document.getElementById('scare');
   var scareDone = false;
   var pendingScream = false;
-  var audioCtx = null;
+  
+  var screamAudio = new Audio('scream.mp3');
+  screamAudio.preload = 'auto';
+  screamAudio.volume = 1;
 
   function scream() {
     try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return false;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') { audioCtx.resume(); }
-      if (audioCtx.state !== 'running') return false;
-      var t = audioCtx.currentTime;
-      var master = audioCtx.createGain();
-      master.gain.setValueAtTime(0.0001, t);
-      master.gain.exponentialRampToValueAtTime(0.95, t + 0.03);
-      master.gain.setValueAtTime(0.95, t + 0.75);
-      master.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
-      var shaper = audioCtx.createWaveShaper();
-      var curve = new Float32Array(256);
-      for (var i = 0; i < 256; i++) { var x = i / 128 - 1; curve[i] = Math.tanh(3.2 * x); }
-      shaper.curve = curve;
-      shaper.connect(master); master.connect(audioCtx.destination);
-
-      // Layered screeching voices gliding down.
-      [1560, 2090, 2630, 1180].forEach(function (f, idx) {
-        var o = audioCtx.createOscillator();
-        o.type = idx % 2 ? 'sawtooth' : 'square';
-        o.frequency.setValueAtTime(f * (1 + Math.random() * 0.06), t);
-        o.frequency.exponentialRampToValueAtTime(f * 0.42, t + 1.05);
-        var g = audioCtx.createGain(); g.gain.value = 0.16;
-        var lfo = audioCtx.createOscillator(); lfo.frequency.value = 27 + idx * 6;
-        var lfoG = audioCtx.createGain(); lfoG.gain.value = f * 0.14;
-        lfo.connect(lfoG); lfoG.connect(o.frequency);
-        o.connect(g); g.connect(shaper);
-        o.start(t); o.stop(t + 1.18); lfo.start(t); lfo.stop(t + 1.18);
-      });
-
-      // Noise shriek sweeping down.
-      var len = Math.floor(audioCtx.sampleRate * 1.15);
-      var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-      var data = buf.getChannelData(0);
-      for (var n = 0; n < len; n++) data[n] = (Math.random() * 2 - 1) * (1 - n / len * 0.4);
-      var noise = audioCtx.createBufferSource(); noise.buffer = buf;
-      var bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.2;
-      bp.frequency.setValueAtTime(3400, t);
-      bp.frequency.exponentialRampToValueAtTime(700, t + 1.1);
-      var ng = audioCtx.createGain(); ng.gain.value = 0.85;
-      noise.connect(bp); bp.connect(ng); ng.connect(shaper);
-      noise.start(t);
-
-      // Low boom underneath.
-      var boom = audioCtx.createOscillator(); boom.type = 'sine';
-      boom.frequency.setValueAtTime(95, t);
-      boom.frequency.exponentialRampToValueAtTime(38, t + 0.9);
-      var bg = audioCtx.createGain();
-      bg.gain.setValueAtTime(0.9, t);
-      bg.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
-      boom.connect(bg); bg.connect(audioCtx.destination);
-      boom.start(t); boom.stop(t + 1.05);
+      screamAudio.currentTime = 0;
+      var p = screamAudio.play();
+      if (p && p.catch) p.catch(function () { pendingScream = true; });
       return true;
     } catch (e) { return false; }
   }
@@ -339,7 +293,7 @@
       scareImg.classList.remove('on');
       scareDone = true;
       if (thenHeart) start();
-    }, 1150);
+    }, 1750);
   }
 
   var resizeTimer = null;
