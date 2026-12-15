@@ -306,7 +306,27 @@
   var screamAudio = document.getElementById('screamAudio');
   screamAudio.volume = 1;
 
+  // WebAudio path: decode the scream up front; her tap resumes the
+  // context, so playback at scare time is guaranteed.
+  var audioCtx = null, screamBuffer = null;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    fetch('scream5.mp3').then(function (r) { return r.arrayBuffer(); })
+      .then(function (b) { return audioCtx.decodeAudioData(b); })
+      .then(function (buf) { screamBuffer = buf; }).catch(function () {});
+  } catch (e) {}
   function scream() {
+    if (audioCtx && screamBuffer) {
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        var src = audioCtx.createBufferSource();
+        src.buffer = screamBuffer;
+        var gain = audioCtx.createGain(); gain.gain.value = 1;
+        src.connect(gain); gain.connect(audioCtx.destination);
+        src.start();
+        return true;
+      } catch (e) {}
+    }
     try {
       screamAudio.muted = false;
       screamAudio.volume = 1;
@@ -347,11 +367,7 @@
       gateOpened = true;
       gate.classList.add('off');
       // Unlock audio inside her tap, then scare a beat later.
-      try {
-        screamAudio.muted = true;
-        var up = screamAudio.play();
-        if (up && up.then) up.then(function () { screamAudio.pause(); screamAudio.currentTime = 0; });
-      } catch (e) {}
+      try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {}
       setTimeout(function () { doScare(true); }, 650);
       return;
     }
