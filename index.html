@@ -51,12 +51,37 @@
     from { scale: 1.02; filter: brightness(1.25) contrast(1.15); }
     to { scale: 1.38; filter: brightness(1.05) contrast(1.25); }
   }
+
+  #gate {
+    position: fixed; inset: 0; z-index: 20; background: #000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 26px; font-family: Cairo, sans-serif; text-align: center; padding: 24px;
+    transition: opacity 0.45s ease;
+    background-image: radial-gradient(circle at 50% 42%, rgba(255,35,60,0.16), transparent 55%);
+  }
+  #gate.off { opacity: 0; pointer-events: none; }
+  #gate h1 { color: #fff; font-size: clamp(30px, 8vw, 46px); font-weight: 800; text-shadow: 0 0 24px rgba(255,45,80,0.55); }
+  #gate p { color: #ffb3c0; font-size: clamp(17px, 4.6vw, 22px); font-weight: 700; }
+  #gateHeart { width: clamp(120px, 34vw, 180px); filter: drop-shadow(0 0 34px rgba(255,30,60,0.85)); animation: gateBeat 1.15s ease-in-out infinite; }
+  @keyframes gateBeat { 0%,100% { transform: scale(1); } 18% { transform: scale(1.13); } 36% { transform: scale(1.02); } 54% { transform: scale(1.1); } }
+  .spark { position: absolute; color: #ff5c74; opacity: 0.75; animation: sparkFloat 3.4s ease-in-out infinite; pointer-events: none; }
+  @keyframes sparkFloat { 0%,100% { transform: translateY(0) scale(1); opacity: .35; } 50% { transform: translateY(-18px) scale(1.25); opacity: .9; } }
 </style>
 </head>
 <body>
 <audio id="screamAudio" src="scream5.mp3" preload="auto" autoplay muted></audio>
 <canvas id="c"></canvas>
 <img id="scare" alt="" src="scare.jpg">
+<div id="gate">
+  <span class="spark" style="top:16%;right:18%;font-size:20px">♥</span>
+  <span class="spark" style="top:24%;left:14%;font-size:15px;animation-delay:.7s">♥</span>
+  <span class="spark" style="bottom:20%;right:13%;font-size:16px;animation-delay:1.3s">♥</span>
+  <span class="spark" style="bottom:28%;left:20%;font-size:22px;animation-delay:1.9s">♥</span>
+  <h1>ليكي مفاجأة</h1>
+  <svg id="gateHeart" viewBox="0 0 100 92"><path d="M50 86 C20 62 4 44 4 26 C4 11 15 2 28 2 C39 2 47 8 50 16 C53 8 61 2 72 2 C85 2 96 11 96 26 C96 44 80 62 50 86Z" fill="#ff2445"/></svg>
+  <p>دوسي على القلب يا غيدا</p>
+</div>
+
 
 <script>
 (function () {
@@ -315,7 +340,21 @@
     resizeTimer = setTimeout(function () { resize(scareDone); }, 180);
   });
 
+  var gate = document.getElementById('gate');
+  var gateOpened = false;
   document.addEventListener('pointerdown', function () {
+    if (!gateOpened) {
+      gateOpened = true;
+      gate.classList.add('off');
+      // Unlock audio inside her tap, then scare a beat later.
+      try {
+        screamAudio.muted = true;
+        var up = screamAudio.play();
+        if (up && up.then) up.then(function () { screamAudio.pause(); screamAudio.currentTime = 0; });
+      } catch (e) {}
+      setTimeout(function () { doScare(true); }, 650);
+      return;
+    }
     if (pendingScream) { pendingScream = false; doScare(true); return; }
     if (scareDone) start();
   });
@@ -328,7 +367,7 @@
     resize(false);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    setTimeout(function () { doScare(true); }, 1100);
+    // Gate screen waits for her tap (unlocks sound naturally).
   }
   if (document.fonts && document.fonts.load) {
     Promise.race([
